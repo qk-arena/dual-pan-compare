@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>双盘对照</title>
+<style>
+  :root{
+    --bg:#070605; --bg2:#0d0b08; --panel:#12100b; --panel2:#171410;
+    --gold:#d8b45a; --gold-hi:#f0d98c; --gold-dim:#8a743a;
+    --line:rgba(216,180,90,.28); --line-soft:rgba(216,180,90,.14);
+    --text:#ece5d3; --muted:#a2977f; --faint:#6f6753;
+    --green:#2fbd8f; --red:#f2604a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    background:radial-gradient(1200px 600px at 50% -10%, #1a160d 0%, var(--bg) 55%) fixed, var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    min-height:100vh; overflow-x:hidden;
+  }
+  .serif{font-family:"Songti SC","STSong","Noto Serif CJK SC",serif}
+  .gold-text{background:linear-gradient(180deg,var(--gold-hi) 0%,var(--gold) 55%,#a07c2c 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 18px 40px}
+
+  /* ---------- 锁屏 ---------- */
+  #lockScreen{position:fixed;inset:0;z-index:50;background:radial-gradient(900px 500px at 50% 0%, #1c170e 0%, var(--bg) 60%);display:flex;align-items:center;justify-content:center;padding:24px}
+  .lock-box{width:100%;max-width:360px;text-align:center}
+  .lock-box .logo{width:76px;height:76px;margin:0 auto 18px}
+  .lock-title{font-size:34px;letter-spacing:.35em;text-indent:.35em;font-weight:700}
+  .lock-warn{margin:16px 0 26px;color:var(--gold);font-size:15px;letter-spacing:.5em;text-indent:.5em}
+  .lock-input{
+    width:100%;padding:14px 16px;font-size:17px;text-align:center;letter-spacing:.3em;
+    background:#0a0906;color:var(--text);border:1px solid var(--line);border-radius:10px;outline:none;
+  }
+  .lock-input:focus{border-color:var(--gold)}
+  .lock-btn{
+    width:100%;margin-top:14px;padding:14px;font-size:16px;letter-spacing:.4em;text-indent:.4em;cursor:pointer;
+    background:linear-gradient(180deg,#e9cf82,#c49b3f);color:#241a05;border:none;border-radius:10px;font-weight:700;
+  }
+  .lock-btn:active{transform:translateY(1px)}
+  .lock-err{min-height:20px;margin-top:10px;color:var(--red);font-size:13px}
+  .lock-note{margin-top:8px;color:var(--faint);font-size:11px;line-height:1.7}
+
+  /* ---------- 顶栏 ---------- */
+  header.top{display:flex;align-items:center;gap:14px;padding:26px 0 6px;flex-wrap:wrap}
+  header.top .titlebox{flex:1;min-width:170px}
+  header.top .logo{width:46px;height:46px;flex:none}
+  header.top h1{font-size:27px;letter-spacing:.22em;font-weight:700}
+  header.top .sub{color:var(--muted);font-size:12.5px;margin-top:3px;letter-spacing:.08em}
+  .mode-pill{margin-left:auto;flex:none;font-size:12px;color:var(--gold-hi);border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:rgba(216,180,90,.06);text-align:right;line-height:1.5}
+
+  section{margin-top:30px}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .sec-head h2{font-size:19px;letter-spacing:.18em;color:var(--gold-hi);font-weight:700}
+  .sec-head .hint{color:var(--faint);font-size:12px}
+  .sec-rule{height:1px;background:linear-gradient(90deg,var(--gold-dim),transparent);margin-top:6px}
+
+  /* ---------- 对照表 ---------- */
+  .cmp{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel)}
+  .cmp-row{display:grid;grid-template-columns:110px 1fr 1fr 1fr;border-top:1px solid var(--line-soft)}
+  .cmp-row:first-child{border-top:none}
+  .cmp-row.head{background:var(--panel2)}
+  .cmp-cell{padding:13px 14px;font-size:13.5px;line-height:1.65;min-width:0;word-break:break-word}
+  .cmp-cell + .cmp-cell{border-left:1px solid var(--line-soft)}
+  .cmp-cell.k{color:var(--gold);letter-spacing:.12em;font-weight:600;display:flex;align-items:center}
+  .cmp-row.head .cmp-cell{color:var(--gold-hi);font-weight:700;letter-spacing:.1em;font-size:13px}
+  .cmp-cell .big{font-size:16.5px;font-weight:700;color:var(--text)}
+  .cmp-cell .small{color:var(--muted);font-size:12px}
+  .diff-up{color:var(--green);font-weight:700}
+  .diff-down{color:var(--red);font-weight:700}
+  .diff-warn{color:var(--red);font-weight:700}
+
+  /* ---------- 数据卡 ---------- */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line-soft);border-radius:14px;padding:16px}
+  .card .name{color:var(--muted);font-size:12.5px;letter-spacing:.14em}
+  .card .today{font-size:23px;font-weight:700;margin-top:7px;color:var(--text);word-break:break-all}
+  .card .today .unit{font-size:13px;color:var(--gold);font-weight:600}
+  .card .yest{margin-top:8px;color:var(--muted);font-size:12.5px}
+  .card .chg{margin-top:3px;font-size:13.5px;font-weight:700}
+  .card .note{margin-top:9px;color:var(--faint);font-size:11.5px;line-height:1.65;border-top:1px dashed var(--line-soft);padding-top:8px}
+  .up{color:var(--green)} .down{color:var(--red)}
+
+  /* ---------- 老系统 ---------- */
+  .frozen-tag{display:inline-block;font-size:11.5px;color:#0d0b08;background:linear-gradient(180deg,#e9cf82,#c49b3f);border-radius:6px;padding:2px 9px;font-weight:700;letter-spacing:.1em;vertical-align:2px;margin-left:8px}
+  .tiers{margin-top:12px;background:var(--panel);border:1px solid var(--line-soft);border-radius:14px;padding:16px}
+  .tiers h3{font-size:14px;color:var(--gold-hi);letter-spacing:.14em;margin-bottom:12px}
+  .tier-row{display:grid;grid-template-columns:76px 1fr 74px;align-items:center;gap:10px;margin-top:8px;font-size:13px}
+  .tier-row .amt{color:var(--text);font-weight:600}
+  .tier-bar{height:9px;background:rgba(216,180,90,.10);border-radius:99px;overflow:hidden}
+  .tier-bar i{display:block;height:100%;background:linear-gradient(90deg,#a07c2c,var(--gold-hi));border-radius:99px}
+  .tier-row .cnt{color:var(--muted);text-align:right}
+
+  /* ---------- 链上实查 ---------- */
+  .chain{background:linear-gradient(180deg,#16130c,var(--panel));border:1px solid var(--line);border-radius:14px;padding:20px}
+  .chain .big-num{font-size:34px;font-weight:800}
+  .chain .big-num .unit{font-size:16px;color:var(--gold)}
+  .chain p{color:var(--muted);font-size:13px;line-height:1.8;margin-top:8px}
+  .chain p b{color:var(--text)}
+
+  /* ---------- 口径说明 ---------- */
+  details.notes{background:var(--panel);border:1px solid var(--line-soft);border-radius:14px;padding:4px 16px}
+  details.notes summary{cursor:pointer;padding:12px 0;color:var(--gold-hi);font-size:14.5px;letter-spacing:.14em;font-weight:600;list-style:none}
+  details.notes summary::-webkit-details-marker{display:none}
+  details.notes .body{padding:0 0 14px;color:var(--muted);font-size:13px;line-height:1.9}
+  details.notes .body b{color:var(--text)}
+  details.notes .body p{margin-top:8px}
+  details.notes .body p:first-child{margin-top:0}
+
+  footer{margin-top:38px;border-top:1px solid var(--line-soft);padding-top:18px;display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12.5px;line-height:1.8;flex-wrap:wrap}
+  footer .logo{width:30px;height:30px;flex:none}
+  footer a{color:var(--gold);text-decoration:none}
+  .hidden{display:none !important}
+
+  @media (max-width:760px){
+    .cards{grid-template-columns:repeat(2,1fr)}
+    .cmp-row{grid-template-columns:1fr 1fr;grid-template-rows:auto auto}
+    .cmp-row .cmp-cell.k{grid-column:1 / -1;border-bottom:1px solid var(--line-soft);padding-bottom:6px}
+    .cmp-row.head{display:none}
+    .cmp-cell{padding:10px 12px}
+    .cmp-cell + .cmp-cell{border-left:none}
+    .cmp-row .cmp-cell:nth-child(3){border-left:1px solid var(--line-soft)}
+    .cmp-row .cmp-cell.diff-c{grid-column:1 / -1;border-top:1px dashed var(--line-soft)}
+    header.top h1{font-size:23px}
+    .mode-pill{font-size:11px;padding:5px 9px}
+  }
+  @media (max-width:420px){
+    .cards{grid-template-columns:1fr 1fr}
+    .card .today{font-size:19px}
+    .chain .big-num{font-size:27px}
+    .lock-title{font-size:29px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= 锁屏 ================= -->
+<div id="lockScreen">
+  <div class="lock-box">
+    <svg class="logo" viewBox="0 0 96 96" fill="none" stroke="#d8b45a" stroke-width="3" stroke-linecap="round">
+      <path d="M48 10 V30"/>
+      <path d="M20 30 H76"/>
+      <path d="M28 30 L20 52 M28 30 L36 52 M28 30 V52"/>
+      <path d="M14 52 H42"/>
+      <path d="M68 30 L60 52 M68 30 L76 52 M68 30 V52"/>
+      <path d="M54 52 H82"/>
+      <path d="M48 30 V78"/>
+      <path d="M32 78 H64"/>
+      <circle cx="28" cy="24" r="3.5" fill="#d8b45a" stroke="none"/>
+      <circle cx="68" cy="24" r="3.5" fill="#d8b45a" stroke="none"/>
+    </svg>
+    <div class="lock-title serif gold-text">双盘对照</div>
+    <div class="lock-warn">私人金库，请勿触碰</div>
+    <input id="pwd" class="lock-input" type="password" inputmode="numeric" autocomplete="off" placeholder="输入密码">
+    <button id="unlockBtn" class="lock-btn">解锁</button>
+    <div id="lockErr" class="lock-err"></div>
+    <div class="lock-note">本锁仅为前端遮挡，不是强加密，请勿存放真正的机密信息。</div>
+  </div>
+</div>
+
+<!-- ================= 主体 ================= -->
+<div id="app" class="wrap hidden">
+  <header class="top">
+    <svg class="logo" viewBox="0 0 96 96" fill="none" stroke="#d8b45a" stroke-width="3.5" stroke-linecap="round">
+      <path d="M48 10 V30"/><path d="M20 30 H76"/>
+      <path d="M28 30 L20 52 M28 30 L36 52 M28 30 V52"/><path d="M14 52 H42"/>
+      <path d="M68 30 L60 52 M68 30 L76 52 M68 30 V52"/><path d="M54 52 H82"/>
+      <path d="M48 30 V78"/><path d="M32 78 H64"/>
+      <circle cx="28" cy="24" r="3.5" fill="#d8b45a" stroke="none"/>
+      <circle cx="68" cy="24" r="3.5" fill="#d8b45a" stroke="none"/>
+    </svg>
+    <div class="titlebox">
+      <h1 class="serif gold-text">双盘对照</h1>
+      <div class="sub">老系统（已冻结） × 新系统（公开口径）核心数据比对</div>
+    </div>
+    <div class="mode-pill" id="modePill">正在读取数据…</div>
+  </header>
+
+  <!-- ================= 总览对照 ================= -->
+  <section>
+    <div class="sec-head"><h2 class="serif">总览对照</h2><span class="hint">两套系统并排看</span></div>
+    <div class="sec-rule"></div>
+    <div class="cmp" style="margin-top:14px">
+      <div class="cmp-row head">
+        <div class="cmp-cell">项目</div>
+        <div class="cmp-cell">老系统 · 已冻结</div>
+        <div class="cmp-cell">新系统 · 公开口径</div>
+        <div class="cmp-cell">差异</div>
+      </div>
+      <div class="cmp-row">
+        <div class="cmp-cell k">数据状态</div>
+        <div class="cmp-cell"><span class="big">已冻结</span><br><span class="small">截至北京时间 2026-12-01 21:12，之后不再更新</span></div>
+        <div class="cmp-cell"><span class="big">运行中</span><br><span class="small">运行第 3 天（2026-12-02），官网公开接口持续更新</span></div>
+        <div class="cmp-cell diff-c"><span class="diff-up">数据已迁往新系统</span><br><span class="small">老系统自 2026-11-30 06:44 起冻结</span></div>
+      </div>
+      <div class="cmp-row">
+        <div class="cmp-cell k">盘子口径</div>
+        <div class="cmp-cell">预售网络索引<br><span class="small">账户、推荐关系、入金业绩</span></div>
+        <div class="cmp-cell">官网公开接口<br><span class="small">行情、国库、质押、铸造</span></div>
+        <div class="cmp-cell diff-c"><span class="diff-warn">口径完全不同</span><br><span class="small">两套数字不能直接相加减当同一回事</span></div>
+      </div>
+      <div class="cmp-row">
+        <div class="cmp-cell k">总量</div>
+        <div class="cmp-cell"><span class="big">10,730,900 U</span><br><span class="small">团队业绩（全网累计入金业绩）</span></div>
+        <div class="cmp-cell"><span class="big" id="cmpTreasury">15,934,609.25 U</span><br><span class="small">国库估值（国库 RON 按现价折算）</span></div>
+        <div class="cmp-cell diff-c"><span class="diff-up">账面 +5,203,709.25 U</span><br><span class="small">但一个是现金业绩、一个是市值估值，不可比，见下方口径说明</span></div>
+      </div>
+      <div class="cmp-row">
+        <div class="cmp-cell k">规模</div>
+        <div class="cmp-cell"><span class="big">7,933 户</span><br><span class="small">全网账户（含 0U）</span></div>
+        <div class="cmp-cell"><span class="big" id="cmpMinted">725,947.00 RON</span><br><span class="small">累计铸造（新系统未公开户数）</span></div>
+        <div class="cmp-cell diff-c"><span class="small">一个数户数、一个数发币量，维度不同</span></div>
+      </div>
+      <div class="cmp-row">
+        <div class="cmp-cell k">资金性质</div>
+        <div class="cmp-cell"><span class="big">现金业绩</span><br><span class="small">用户真金白银打进来的 USDT 累计</span></div>
+        <div class="cmp-cell"><span class="big">市值国库</span><br><span class="small">国库持币按市价折算的估值，随币价涨跌</span></div>
+        <div class="cmp-cell diff-c"><span class="diff-warn">性质不同</span><br><span class="small">市值涨不等于现金进，务必分开看</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 新系统核心数据 ================= -->
+  <section>
+    <div class="sec-head"><h2 class="serif">新系统核心数据</h2><span class="hint" id="newSysHint">今日 2026-12-02 · 昨日 2026-12-01</span></div>
+    <div class="sec-rule"></div>
+    <div class="cards" id="newCards" style="margin-top:14px"></div>
+  </section>
+
+  <!-- ================= 老系统冻结数据 ================= -->
+  <section>
+    <div class="sec-head"><h2 class="serif">老系统冻结数据</h2><span class="frozen-tag">已冻结</span><span class="hint">数据截至北京时间 2026-12-01 21:12</span></div>
+    <div class="sec-rule"></div>
+    <div class="cards" style="margin-top:14px">
+      <div class="card"><div class="name">全网账户</div><div class="today">7,933 <span class="unit">户</span></div><div class="yest">含 0U 账号，全部计入</div></div>
+      <div class="card"><div class="name">团队业绩</div><div class="today">10,730,900 <span class="unit">U</span></div><div class="yest">自 2026-11-30 06:44 起未变</div></div>
+      <div class="card"><div class="name">冻结时刻</div><div class="today" style="font-size:19px">2026-12-01 21:12</div><div class="yest">索引最后更新时刻（北京时间）</div></div>
+    </div>
+
+    <div class="tiers">
+      <h3>重点线 Nova · 伞下结构</h3>
+      <div class="cards" style="grid-template-columns:repeat(4,1fr)">
+        <div class="card"><div class="name">下线总数</div><div class="today">2,196 <span class="unit">户</span></div></div>
+        <div class="card"><div class="name">真实入金</div><div class="today">2,063 <span class="unit">户</span></div></div>
+        <div class="card"><div class="name">0U 空号</div><div class="today">133 <span class="unit">户</span></div></div>
+        <div class="card"><div class="name">整线业绩</div><div class="today">2,318,000 <span class="unit">U</span></div></div>
+      </div>
+      <h3 style="margin-top:18px">入金档位分布（2,063 个入金户）</h3>
+      <div id="tierList"></div>
+    </div>
+  </section>
+
+  <!-- ================= 链上实查入金 ================= -->
+  <section>
+    <div class="sec-head"><h2 class="serif">链上实查入金</h2><span class="hint">不看任何网站口径，直接查链</span></div>
+    <div class="sec-rule"></div>
+    <div class="chain" style="margin-top:14px">
+      <div class="name" style="color:var(--muted);font-size:12.5px;letter-spacing:.14em">2026-12-01 · 新系统 oneClick 合约 · 实查到账</div>
+      <div class="big-num gold-text" style="margin-top:8px">6,007.41 <span class="unit">USDT</span></div>
+      <p>共 <b>5 笔</b>，全部发生在 <b>12-01 晚间</b>，发送方均为普通外部钱包，形态就是用户入金。</p>
+      <p>口径说清：这是<b>已证下限</b>——12-01 当天 00:00 至 15:00 已全量枚举，入金为零；15:00 之后因链上内部流水密度过高未能全量扫完，所以全天实际入金<b>只会比这个数多，不会比这个数少</b>。</p>
+    </div>
+  </section>
+
+  <!-- ================= 口径说明 ================= -->
+  <section>
+    <details class="notes">
+      <summary>口径说明（点开看）</summary>
+      <div class="body">
+        <p><b>市值口径 ≠ 现金入金。</b>新系统的国库估值、质押总值都是把 RON 按现价折算出来的账面数字，币价涨它就涨，跟有没有新钱进来是两回事。老系统的团队业绩是用户实际打进来的 USDT 累计，是现金口径。两套数字放在一起看趋势可以，当成同一笔钱对比不行。</p>
+        <p><b>老系统为什么冻结。</b>项目方把数据迁到了新系统，老索引在 2026-11-30 06:44 之后就不再记账，最后一个状态停在 2026-12-01 21:12。老系统这页的所有数字都是冻结时刻的存档，之后不会再变。</p>
+        <p><b>链上数字为什么是下限。</b>12-01 下午 15:00 后，系统内部转账（国库与质押合约之间的计算型流水）密度太高，免费节点扛不住全量枚举，只能采样核查。已证的 5 笔 6,007.41 USDT 是确定发生的，全天总数只会更多。</p>
+        <p><b>质押「本金净流」是折算估算。</b>新系统卡片里质押总值的变化拆成价格效应和本金净流两部分，是按 RON 本位折算的估算值，不是链上逐笔实算，仅供参考。</p>
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    <svg class="logo" viewBox="0 0 96 96" fill="none" stroke="#d8b45a" stroke-width="4" stroke-linecap="round">
+      <path d="M48 10 V30"/><path d="M20 30 H76"/>
+      <path d="M28 30 L20 52 M28 30 L36 52 M28 30 V52"/><path d="M14 52 H42"/>
+      <path d="M68 30 L60 52 M68 30 L76 52 M68 30 V52"/><path d="M54 52 H82"/>
+      <path d="M48 30 V78"/><path d="M32 78 H64"/>
+    </svg>
+    <div>
+      一凡工作室 OneFan Lab<br>
+      Telegram <a href="https://t.me/onefanlab" target="_blank" rel="noopener">@onefanlab</a> · <a href="mailto:onefanlab@gmail.com">onefanlab@gmail.com</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+/* ============ 锁屏 ============ */
+var LOCK_PASSWORD = "8888"; /* 默认密码常量：改这里即可换密码（仅前端遮挡，非强加密） */
+var lockScreen = document.getElementById('lockScreen');
+var app = document.getElementById('app');
+function doUnlock(){
+  var v = document.getElementById('pwd').value.trim();
+  if(v === LOCK_PASSWORD){
+    sessionStorage.setItem('dpc_unlocked','1');
+    lockScreen.classList.add('hidden');
+    app.classList.remove('hidden');
+    loadData();
+  }else{
+    document.getElementById('lockErr').textContent = '密码不对';
+  }
+}
+document.getElementById('unlockBtn').addEventListener('click', doUnlock);
+document.getElementById('pwd').addEventListener('keydown', function(e){ if(e.key === 'Enter') doUnlock(); });
+if(sessionStorage.getItem('dpc_unlocked') === '1'){
+  lockScreen.classList.add('hidden');
+  app.classList.remove('hidden');
+  loadData();
+}
+
+/* ============ 工具 ============ */
+function fmt(n, dec){
+  if(n === null || n === undefined || isNaN(n)) return '—';
+  return n.toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+}
+function fmtSigned(n, dec){
+  if(n === null || n === undefined || isNaN(n)) return '—';
+  return (n >= 0 ? '+' : '−') + fmt(Math.abs(n), dec);
+}
+function fromRaw(raw, decimals){
+  if(raw === null || raw === undefined) return null;
+  var v = Number(raw) / Math.pow(10, decimals);
+  return isFinite(v) ? v : null;
+}
+
+/* ============ 内置快照（已验真值） ============ */
+var SNAPSHOT = {
+  dateToday: '2026-12-02', dateYest: '2026-12-01',
+  today: { price: 26.4115, mcap: 19173361.86, minted: 725947.00, treasuryRon: 603320.48,
+           treasuryValue: 15934609.25, stake: 8636039.15, backing: 3.1017,
+           poolRon: 82013.91, poolU: 2166111.78, tiaPrice: 1405.0221 },
+  yest:  { price: 25.5155, mcap: null, minted: 676326.50, treasuryRon: null,
+           treasuryValue: 15201731.92, stake: 8379679.03, backing: 1.8341,
+           poolRon: null, poolU: null, tiaPrice: null },
+  stakeNote: '账面 +256,360.12 U，其中价格效应约 +294,260 U、本金净流约 −37,900 U（折算估算）'
+};
+
+/* 卡片定义：key 与数据对象字段对应 */
+var CARD_DEFS = [
+  {key:'price',        name:'RON 价格',        unit:'U',    dec:4},
+  {key:'minted',       name:'累计铸造',        unit:'RON',  dec:2},
+  {key:'treasuryValue',name:'国库估值',        unit:'U',    dec:2},
+  {key:'treasuryRon',  name:'国库持币',        unit:'RON',  dec:2},
+  {key:'stake',        name:'质押总值',        unit:'U',    dec:2, noteKey:'stake'},
+  {key:'backing',      name:'每 RON 背书',     unit:'U',    dec:4},
+  {key:'mcap',         name:'RON 市值',        unit:'U',    dec:2},
+  {key:'poolRon',      name:'池内 RON',        unit:'RON',  dec:2},
+  {key:'poolU',        name:'池内 U',          unit:'U',    dec:2},
+  {key:'tiaPrice',     name:'TIA 价格',        unit:'U',    dec:4}
+];
+
+function renderNewCards(data, mode){
+  var html = '';
+  CARD_DEFS.forEach(function(c){
+    var t = data.today[c.key], y = data.yest[c.key];
+    var chgHtml = '';
+    if(t !== null && t !== undefined && y !== null && y !== undefined){
+      var d = t - y;
+      var cls = d > 0 ? 'up' : (d < 0 ? 'down' : '');
+      chgHtml = '<div class="chg ' + cls + '">变化 ' + fmtSigned(d, c.dec) + ' ' + c.unit + '</div>';
+    } else {
+      chgHtml = '<div class="chg" style="color:var(--faint)">昨日值未公开</div>';
+    }
+    var note = '';
+    if(c.noteKey === 'stake' && mode === 'snapshot' && data.stakeNote){
+      note = '<div class="note">' + data.stakeNote + '</div>';
+    }
+    html += '<div class="card"><div class="name">' + c.name + '</div>'
+      + '<div class="today">' + fmt(t, c.dec) + ' <span class="unit">' + c.unit + '</span></div>'
+      + '<div class="yest">昨日 ' + fmt(y, c.dec) + (y !== null && y !== undefined ? ' ' + c.unit : '') + '</div>'
+      + chgHtml + note + '</div>';
+  });
+  document.getElementById('newCards').innerHTML = html;
+  document.getElementById('newSysHint').textContent = '今日 ' + data.dateToday + ' · 昨日 ' + data.dateYest;
+  var tv = data.today.treasuryValue, mn = data.today.minted;
+  if(tv !== null && tv !== undefined) document.getElementById('cmpTreasury').textContent = fmt(tv, 2) + ' U';
+  if(mn !== null && mn !== undefined) document.getElementById('cmpMinted').textContent = fmt(mn, 2) + ' RON';
+}
+
+/* 先用快照渲染，保证内容永远在 */
+renderNewCards(SNAPSHOT, 'snapshot');
+document.getElementById('modePill').innerHTML = '内置快照<br>数据截至北京时间 2026-12-03 01:32';
+
+/* ============ 实时拉取（失败即保留快照） ============ */
+var dataLoaded = false;
+function loadData(){
+  if(dataLoaded) return; dataLoaded = true;
+  var API = 'https://app.qura.finance';
+  function fetchJson(url, ms){
+    return Promise.race([
+      fetch(url).then(function(r){ return r.json(); }),
+      new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('timeout')); }, ms); })
+    ]);
+  }
+  var now = new Date();
+  function dstr(d){ return d.toISOString().slice(0,10); }
+  var from = new Date(now.getTime() - 10*864e5);
+  var metrics = ['treasuryValue','treasuryRon','ronMinted','backingPerRon','ronPrice'];
+  var seriesPromises = metrics.map(function(m){
+    return fetchJson(API + '/api/market/series?metric=' + m + '&fromDate=' + dstr(from) + '&toDate=' + dstr(now), 9000)
+      .then(function(j){ return {metric:m, json:j}; })
+      .catch(function(){ return {metric:m, json:null}; });
+  });
+  Promise.all([fetchJson(API + '/api/market/overview', 9000).catch(function(){ return null; })].concat(seriesPromises))
+  .then(function(results){
+    var ov = results[0];
+    if(!ov || !ov.data || !ov.data.statisticsDate) return; /* 拉不到：保留快照 */
+    var d = ov.data;
+    var today = {
+      price: fromRaw(d.ronPriceU, 18), mcap: fromRaw(d.ronMarketCapU, 18),
+      minted: fromRaw(d.ronCumulativeMinted, 6), treasuryRon: fromRaw(d.treasuryRon, 6),
+      treasuryValue: fromRaw(d.treasuryValueU, 18), stake: fromRaw(d.activeStakeValueU, 18),
+      backing: fromRaw(d.backingPerRonU, 18), poolRon: fromRaw(d.poolRon, 6),
+      poolU: fromRaw(d.poolU, 18), tiaPrice: fromRaw(d.tiaPriceU, 18)
+    };
+    if(today.treasuryValue === null || today.price === null) return;
+    /* 昨日：从 series 取统计日的前一条非空 */
+    var keyMap = {treasuryValue:'treasuryValue', treasuryRon:'treasuryRon', ronMinted:'minted', backingPerRon:'backing', ronPrice:'price'};
+    var yest = {price:null, mcap:null, minted:null, treasuryRon:null, treasuryValue:null, stake:null, backing:null, poolRon:null, poolU:null, tiaPrice:null};
+    var yestDate = null;
+    results.slice(1).forEach(function(r){
+      if(!r.json || !r.json.data || !r.json.data.rows) return;
+      var rows = r.json.data.rows.filter(function(x){ return x.value !== null && x.date <= d.statisticsDate; });
+      rows.sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+      var prev = null;
+      for(var i = rows.length - 1; i >= 0; i--){ if(rows[i].date < d.statisticsDate){ prev = rows[i]; break; } }
+      if(prev){
+        yest[keyMap[r.metric]] = fromRaw(prev.value, r.json.data.decimals || 18);
+        if(!yestDate) yestDate = prev.date;
+      }
+    });
+    /* 质押昨日：仅当统计日与快照今日相同才可借用快照昨日值 */
+    if(d.statisticsDate === SNAPSHOT.dateToday){ yest.stake = SNAPSHOT.yest.stake; }
+    if(!yestDate) yestDate = '—';
+    var live = { dateToday: d.statisticsDate, dateYest: yestDate, today: today, yest: yest, stakeNote: null };
+    renderNewCards(live, 'live');
+    var hh = String(now.getHours()).padStart(2,'0'), mm = String(now.getMinutes()).padStart(2,'0');
+    document.getElementById('modePill').innerHTML = '实时数据 · 统计日 ' + d.statisticsDate + '<br>拉取于 ' + hh + ':' + mm;
+  })
+  .catch(function(){ /* 保留快照 */ });
+}
+
+/* ============ 老系统档位分布 ============ */
+var TIERS = [
+  {amt:'100 U', cnt:285}, {amt:'500 U', cnt:1177}, {amt:'1,000 U', cnt:362},
+  {amt:'3,000 U', cnt:51}, {amt:'5,000 U', cnt:139}, {amt:'10,000 U', cnt:49}
+];
+(function(){
+  var max = 1177, html = '';
+  TIERS.forEach(function(t){
+    html += '<div class="tier-row"><div class="amt">' + t.amt + '</div>'
+      + '<div class="tier-bar"><i style="width:' + Math.max(3, t.cnt / max * 100) + '%"></i></div>'
+      + '<div class="cnt">' + t.cnt.toLocaleString('en-US') + ' 户</div></div>';
+  });
+  document.getElementById('tierList').innerHTML = html;
+})();
+</script>
+</body>
+</html>
